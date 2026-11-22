@@ -1,0 +1,23 @@
+# Gradle / Kotlin
+.gradle/
+.kotlin/
+build/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+out/
+
+# 原生辅助程序的中间产物（最终 exe 由 Gradle 生成到 build/ 下）
+native/**/obj/
+native/**/bin/
+
+# 本地运行产物
+*.log
+*.spmod
+
+# 系统文件
+Thumbs.db
+desktop.ini
+.DS_Store
