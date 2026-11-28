@@ -15,9 +15,6 @@ pluginManagement {
             }
         }
     }
-    plugins {
-        id("org.jetbrains.kotlin.kapt") version "2.4.20"
-    }
 }
 
 dependencyResolutionManagement {

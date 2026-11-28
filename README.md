@@ -1,104 +1,46 @@
-# Salt Reactor
+# 椒盐反应堆
 
-Salt Player for Windows 的创意工坊（Mod）插件：把 Salt Player **正在播放的真实声音**
-驱动为一个独立的 RBMK 反应堆控制棒阵列可视化窗口。
+Salt Player for Windows 的创意工坊插件。在播放器的「正在播放」界面，用原生 Compose Canvas 绘制 709 根由当前曲目频谱驱动的控制棒。不弹窗，不需要 WebView，不采集播放器或系统的音频输出。
 
-- 709 根控制棒，WebGL2 实时渲染，视觉与动画沿用开源项目
-  [reactor-webgl](https://github.com/tol127/reactor-webgl)（MIT）。
-- 音频经 **WASAPI Process Loopback** 只捕获 Salt Player 进程树的声音，FFT 后送入本地
-  WebGL 页面；音频不上传、不录制、不落盘。
-- 反应堆是**独立窗口、独立进程**：不修改 Salt Player 本体，不替换其界面，关闭窗口即回收
-  显卡渲染与音频设备。
+## 安装与使用
 
-## 使用
+1. 使用 **Salt Player for Windows 1.19.3**。内嵌使用 Workshop UI Hook，后续播放器版本若改变界面实现，需要重新适配。
+2. 安装 [FFmpeg](https://ffmpeg.org/download.html)，将包含 `ffmpeg.exe` 的目录加入 `PATH`。重新启动 Salt Player；若从 Steam 启动且新环境变量还没生效，重启 Steam。
+3. 从 [GitHub Releases](https://github.com/100pangci/Salt-Reactor/releases/latest) 下载 `.spmod`，在 Salt Player 的「创意工坊 / Mod」导入。启用插件时勾选「类转换」和「读取媒体库」权限。前者用于挂载原生界面，后者是播放器读取当前曲目所必需的；插件不会遍历媒体库或修改播放器文件。
+4. 播放本地曲目，展开「正在播放」并打开播放器的歌词区域。堆芯显示在歌词后方，收起歌词时一同消失，无需打开实验室的「音频可视化」。
 
-1. 在 Salt Player 的「创意工坊 / Mod」中导入 `build/libs/plugin-io.github.saltreactor-1.0.0.spmod`
-   （由官方导入流程安装，无需手工复制文件）。
-2. 启用 Salt Reactor，打开插件的配置页。
-3. 点击「打开反应堆」，会出现独立的反应堆窗口；重复点击只会聚焦已打开的窗口。
-4. 播放音乐，控制棒随真实频谱运动；暂停时自然回落，切歌无需重启窗口。
+堆芯随歌词区域大小自适应缩放，默认压低亮度，让原生歌词仍清晰可读。封面保持原样。控制棒的强峰值会逐渐压缩，不会同时撞上同一高度；控制棒从顶盖到底部保持等宽一体；切伦科夫光源位于堆芯底部：控制棒稍微抬起，缝里就能看到蓝光；棒身反光从根部向上衰减，柔和地铺过侧面，外圈也不会只亮两条边。控制棒回落时，露出的蓝光平滑淡去。堆芯网格使用局部子像素采样，减轻棒体移动时缝隙亮点的跳变；不对歌词或播放器界面重采样。视角固定，不拦截鼠标操作。
 
-配置页提供：打开/关闭反应堆、运行状态、日志目录、灵敏度、运动平滑度、Bloom 开关、
-帧率上限（30/60/120）、窗口置顶（默认关闭）、全屏、音频采集源、恢复默认设置。
-配置项与窗口内设置是同一份数据（`reactor.json`），不存在两套互相冲突的设置。
+模组配置中的「只显示反应堆」默认关闭。开启后，展开歌词区域时不显示歌词，只显示堆芯；仍可用播放器的歌词按钮把整个区域收起。「隐藏播放器底部频谱」独立控制宿主的底部细频谱，默认关闭。配置页也可开关「缝隙蓝光」，并调整灵敏度、平滑度和帧率上限。灵敏度和平滑度的滑杆在拖动时就按 0.1 吸附，读数显示一位小数；平滑度的单位是 0.1 个百分点。
 
-窗口操作：拖动旋转视角、滚轮缩放、`F11` 切换全屏、`Esc` 退出全屏。窗口位置、大小与
-全屏状态会记忆；最小化时自动暂停渲染与频谱刷新。
+如果面板显示找不到 FFmpeg 或当前曲目无法分析，控制棒保持静止。不会回退到系统录音。网络媒体和不能定位到独立音频文件的曲目不支持；以 CUE 切分、但宿主未提供文件内起始位置的曲目不保证同步。
 
-## 环境要求
+## 音频是怎么同步的
 
-| 项目 | 要求 |
-| --- | --- |
-| 系统 | Windows 10/11 x64（进程音频捕获需要 Windows 11 Build 22000+ 或 Server 2022） |
-| Salt Player for Windows | 1.19.x（Workshop API 0.1.0-dev23），Java 25 运行时 |
-| WebView2 Runtime | 必须已安装；插件只检测并提示，不会静默下载安装 |
-| 音频输出 | 共享模式即可；独占模式下系统不会向其他进程提供混音，插件会报告无法捕获 |
-
-Windows 10 或不满足进程捕获条件的系统上，可在配置页把「音频采集源」切换为
-「系统输出（可能含其他程序）」。插件不会伪造频谱：无法真实捕获时会明确说明原因。
-
-## 验收状态
-
-| 项目 | 状态 |
-| --- | --- |
-| 插件与原生辅助程序编译 | 已完成（Gradle `plugin` 任务） |
-| `.spmod` 结构与清单校验 | 已自动测试（`gradlew smokeTest`） |
-| 窗口启动 / 重复打开单实例 / 关闭回收 / 中文与空格路径 | 已自动测试（`gradlew smokeTest`） |
-| WASAPI 进程回环 → FFT → WebGL 真实音频链路 | 已用真实 PCM 进程实测（`active=true`、`energy≈0.23`，静音时为 0） |
-| 在真实 Salt Player 中导入 `.spmod` 并逐项点击配置页按钮 | 待人工验收 |
-| 独占模式、音频设备切换、多显示器 / 高 DPI、关闭后显存释放 | 待人工验收 |
-
-插件不会伪造频谱：无法真实捕获时会明确说明原因，控制棒保持静止而不是假装在动。
+插件通过 Workshop API 获得当前曲目的本地文件和播放位置。FFmpeg 只静默解码播放点附近的片段；插件在后台用 FFT 计算频谱。暂停时控制棒回落，切歌或拖动进度条时按新时间读取。系统提示音、其他应用、共享或独占输出模式都不参与计算。插件不上传音频、不录制输出，也不在磁盘上保存解码的音频。
 
 ## 构建
 
-环境：JDK 25、Windows 自带 .NET Framework 4.8 的 `csc.exe`（无需安装 .NET SDK）、
-可访问 JitPack/Maven/Google/NuGet 的网络（Gradle 用户目录可配置代理）。
+需要 JDK 25。FFmpeg 不是编译或打包依赖；将它加入 `PATH` 可运行完整的音频烟雾测试。
 
-```bash
-# Windows
-set JAVA_HOME=D:\SDK\Jdk\jdk25
-set GRADLE_USER_HOME=D:\SDK\GradleUserHome
-gradlew.bat plugin
+```bat
+gradlew.bat plugin smokeTest
 ```
 
-产物：`build/libs/plugin-io.github.saltreactor-1.0.0.spmod`
+- 插件包：`build/libs/plugin-io.github.saltreactor-2.0.10.spmod`。
+- 自动验证：包结构、播放时钟、原生控制棒数量，以及本地 WAV/FLAC/MP3 解码、静音、跳转和切换曲目。
+- 实际播放器验收清单见 `docs/STEAM_WORKSHOP.md`。实现与限制见 `docs/ARCHITECTURE.md`。
 
-构建步骤会自动完成：
+## CI 与发版
 
-1. 从 NuGet 下载并解压 WebView2 SDK（版本在 `gradle.properties`）；
-2. 用系统的 C# 5 编译器编译 `native/SaltReactor.Core` 为 `SaltReactor.Window.exe`；
-3. 把 WebGL 资源、原生 exe、WebView2 DLL 与许可证打进 `.spmod`。
+[GitHub Actions](https://github.com/100pangci/Salt-Reactor/actions) 在 Windows 上用 JDK 25 和 FFmpeg 检查向 `main` 提交的 PR 与推送，构建并测试 `.spmod`。测试通过后可从对应运行的 Artifacts 下载试用包。
 
-## 架构
-
-```
-Salt Player (Java 25)
- └─ Salt Reactor 插件（Kotlin）
-     ├─ 配置页按钮 → 启动/聚焦/关闭
-     └─ 命名管道（当前用户）⇄ SaltReactor.Window.exe（独立进程）
-                                 ├─ WinForms + WebView2 + WebGL2（本地 webgl/ 资源）
-                                 └─ WASAPI Process Loopback → FFT（2048 点 / 1024 bin）
-                                       └─ PostWebMessageAsJson → app.js（原版渲染逻辑未改）
-```
-
-- 插件首次打开时把 `native/` 与 `webgl/` 资源解包到
-  `%LOCALAPPDATA%\SaltReact\helper\runtime`，不写 Salt Player 安装目录。
-- 窗口关闭、插件停用或 Salt Player 退出时，辅助进程随之结束并释放 WebGL 与音频设备。
-- WebGL 页面由 WebView2 的虚拟主机映射加载本地文件，不启动任何 HTTP 服务。
-
-详见 `docs/ARCHITECTURE.md`。
-
-## 已知限制
-
-- 独占模式音频输出下无法捕获（系统限制，插件会提示）。
-- Windows 10 不支持进程级 Loopback，只能使用系统输出回退。
-- 首次打开窗口需要解包资源并初始化 WebView2，约 1–3 秒；之后复用缓存。
-- 高 DPI、多显示器与设备切换已实现，仍需在更多设备组合上人工验收。
+正式发布时，先更新 `gradle.properties` 中的 `pluginVersion`，合入 `main` 并等待 CI 通过，再推送对应的 `v` 前缀标签（如 `v2.0.10`）。Actions 会确认标签与版本一致、提交在 `main` 上，重新构建并测试，然后创建 GitHub Release 并附上 `.spmod` 和 SHA-256 校验文件。不手动上传本地构建的安装包。
 
 ## 许可证
 
-- 本项目：MIT（`LICENSE`）。
-- reactor-webgl：MIT，见 `licenses/Reactor-WebGL-MIT.txt`。
-- WebView2 SDK：Microsoft 许可条款，见 `licenses/WebView2-SDK-LICENSE.txt`。
-- 其他组件与使用说明见 `THIRD_PARTY_NOTICES.md`。
+Copyright © 2026 Salt Reactor contributors.
+
+本项目自有源代码以 [Mozilla Public License 2.0](LICENSE)（MPL-2.0）发布。从 GitHub 的[发布页面](https://github.com/100pangci/Salt-Reactor/releases)选择与 `.spmod` 相同的版本，即可下载对应的完整源代码（`Source code`）。
+
+第三方素材与代码保留各自的许可证；反应堆布局参考的 `reactor-webgl` 仍为 MIT，详见[第三方声明](THIRD_PARTY_NOTICES.md)。

@@ -1,48 +1,20 @@
 {
   "configs": [
     {
-      "title": "反应堆窗口",
+      "title": "正在播放 · 椒盐反应堆",
       "config": "reactor.json",
       "preferences": [
         {
-          "type": "button",
-          "title": "打开反应堆",
-          "summary": "在独立窗口中显示由 Salt Player 正在播放的音乐驱动的 RBMK 控制棒阵列；重复点击只会聚焦已打开的窗口",
-          "arrow_type": "none",
-          "on_click": "io.github.saltreactor.host.SaltReactorPlugin.openReactor"
+          "key": "reactorOnly",
+          "type": "switch",
+          "title": "只显示反应堆",
+          "default_value": false
         },
-        {
-          "type": "button",
-          "title": "关闭反应堆",
-          "summary": "关闭反应堆窗口，立即释放显卡渲染与音频捕获资源",
-          "arrow_type": "none",
-          "on_click": "io.github.saltreactor.host.SaltReactorPlugin.closeReactor"
-        },
-        {
-          "type": "button",
-          "title": "运行状态",
-          "summary": "查看 WebGL2 渲染、音频捕获状态与当前采样率",
-          "arrow_type": "none",
-          "on_click": "io.github.saltreactor.host.SaltReactorPlugin.showReactorStatus"
-        },
-        {
-          "type": "button",
-          "title": "日志目录",
-          "summary": "打开本机日志与窗口位置缓存所在目录，便于排查问题",
-          "arrow_type": "none",
-          "on_click": "io.github.saltreactor.host.SaltReactorPlugin.openReactorLogs"
-        }
-      ]
-    },
-    {
-      "title": "可视化",
-      "config": "reactor.json",
-      "preferences": [
         {
           "key": "gain",
           "type": "seekbar",
           "title": "控制棒灵敏度",
-          "summary": "越大，控制棒对频谱的响应越强烈（默认 1.4）",
+          "summary": "效果按 0.1 为单位调整",
           "default_value": 1.4,
           "min": 0.3,
           "max": 3.0
@@ -51,7 +23,7 @@
           "key": "smoothing",
           "type": "seekbar",
           "title": "运动平滑度",
-          "summary": "越大，控制棒起伏越柔和（默认 75）",
+          "summary": "效果按 0.1 个百分点为单位调整",
           "default_value": 75.0,
           "min": 0.0,
           "max": 95.0
@@ -59,48 +31,22 @@
         {
           "key": "bloom",
           "type": "switch",
-          "title": "Bloom 泛光",
-          "summary": "原版的后处理泛光效果；关闭后颜色保持一致但不发光",
+          "title": "缝隙蓝光",
           "default_value": true
+        },
+        {
+          "key": "hideNativeBars",
+          "type": "switch",
+          "title": "隐藏播放器底部频谱",
+          "default_value": false
         },
         {
           "key": "fps",
           "type": "list",
           "title": "帧率上限",
-          "summary": "渲染与频谱刷新的最高帧率，窗口最小化时自动暂停",
           "entries": ["30 FPS", "60 FPS", "120 FPS"],
           "entry_values": ["30", "60", "120"],
           "default_value": "60"
-        },
-        {
-          "key": "alwaysOnTop",
-          "type": "switch",
-          "title": "窗口置顶",
-          "summary": "默认关闭；开启后反应堆窗口会覆盖其他窗口",
-          "default_value": false
-        },
-        {
-          "key": "fullscreen",
-          "type": "switch",
-          "title": "全屏",
-          "summary": "与窗口内按 F11 切换等价，Esc 可退出全屏",
-          "default_value": false
-        },
-        {
-          "key": "audioSource",
-          "type": "list",
-          "title": "音频采集源",
-          "summary": "进程捕获仅包含 Salt Player 的声音；系统输出可能混入其他程序",
-          "entries": ["Salt Player 进程（推荐）", "系统输出（可能含其他程序）"],
-          "entry_values": ["process", "system"],
-          "default_value": "process"
-        },
-        {
-          "type": "button",
-          "title": "恢复默认设置",
-          "summary": "把上面的可视化参数恢复为默认值",
-          "arrow_type": "none",
-          "on_click": "io.github.saltreactor.host.SaltReactorPlugin.resetReactorSettings"
         }
       ]
     }

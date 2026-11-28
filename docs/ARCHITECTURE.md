@@ -1,122 +1,22 @@
-# Salt Reactor 架构说明
+# 椒盐反应堆 2.x 架构
 
-## 目标与边界
+## 界面
 
-Salt Reactor 是 Salt Player for Windows 的创意工坊插件。它把播放器**正在播放的真实
-声音**驱动为独立的 RBMK 反应堆控制棒可视化窗口，同时严格保持：
+`SaltReactorPlugin` 通过 Workshop `HookRegistrar.replaceComposable` 替换「正在播放」页内唯一的 `PlayerLyrics` 调用点。新的容器复用宿主歌词区域的尺寸、位置及显隐动画，先绘制反应堆，再调用原生歌词组件。「只显示反应堆」打开时，不创建歌词组件；歌词区域收起时，不创建反应堆，也停止该面板的解码工作。封面和全页背景都交还宿主管理。反应堆不依赖实验室的「音频可视化」；横向原生频谱的隐藏开关单独控制其绘制，不影响歌词区域或文件分析。此挂载适配 Windows 版 1.19.3，需要 `CLASS_TRANSFORM` 权限，不修改安装目录；注册失败时提示，不另开窗口。
 
-- Salt Player 原界面、操作与音频引擎不变；
-- 反应堆运行在**独立进程、独立窗口**，不嵌入也不替换主界面；
-- 只有用户打开窗口时才启动渲染与音频捕获，关闭即全部释放；
-- 插件内部任何异常都不会中断播放或影响曲库。
+面板用宿主 Compose Desktop/Skia 原生绘制，保持固定视角。709 根方柱、80 个刻度和缝隙光用一批原生三角形绘制；深度顺序预先计算。高振幅平滑压缩而不硬截断。控制棒从顶盖到底部等宽连接，不绘制深色细芯或悬空外壳。蓝光源固定在堆芯底部；控制棒按平滑后的实际抬升高度露出蓝光，小幅抬升即可见，不受瞬时振幅影响。露光量按实际帧间隔独立渐亮、渐暗，滤掉短促的峰谷，不改变棒体的运动平滑度。棒间缝隙使用相邻棒的加权露光量，棒面反光使用自身的露光量。反光从根部沿固定世界高度衰减，不随棒顶上移。每个棒面横向采用连续的漫反光，不额外描亮或压暗棱角；朝外的棒面反光更弱，有一条相邻缝时略偏向缝侧，两侧都有缝时均匀铺过整面，不留暗心。所有棒体仍按深度排序。没有发光底板或全局模糊。动画网格在独立的局部区域按双倍分辨率采样后以 2×2 像素平均合成，避免运动中的棒体遮挡使缝隙亮点突然跳变；缓冲区有尺寸上限，超出时按原分辨率绘制。四重环仍用原生抗锯齿，歌词不参与重采样；棒身材质、顶盖、灯点和刻度的底色固定，不随瞬时频谱或音量变亮、变暗，灯点保持原尺寸。画布透明，不拦截鼠标操作。不包含浏览器、WebView 或本地 HTTP 服务。
 
-## 进程与数据流
+## 频谱与同步
 
-```
-┌─────────────────────────────┐
-│ Salt Player for Windows     │  Java 25 / PF4J
-│  └ Salt Reactor 插件 (Kotlin)│
-│      ├ 配置页按钮            │  preference_config.json → on_click 静态方法
-│      ├ ReactorProcess        │  资源解包、生命周期、单实例
-│      └ ReactorPipe (client)  │  命名管道，非阻塞写
-└──────────┬──────────────────┘
-           │ \\.\pipe\salt-reactor-control-<jvmPid>（仅当前用户）
-┌──────────▼──────────────────┐
-│ SaltReactor.Window.exe       │  独立进程（.NET Framework 4.8 + C# 5）
-│  ├ ReactorWindow (WinForms)  │  窗口、全屏、DPI、位置记忆
-│  ├ WebView2                  │  本地虚拟主机 → webgl/（无 HTTP 服务）
-│  ├ ReactorAudioCapture       │  WASAPI Process / System Loopback
-│  ├ FftSpectrum               │  2048 点 FFT → 1024 bin（复刻 AnalyserNode）
-│  └ ControlPipe (server)      │  每行一个 JSON 对象
-└──────────┬──────────────────┘
-           │ PostWebMessageAsJson（约 1.4 KB/帧，仅进程内存）
-┌──────────▼──────────────────┐
-│ webgl/（reactor-webgl 原版）  │
-│  ├ app.js   渲染/相机/Bloom   │  几何与动画算法未修改
-│  └ bridge.js 音频输入替换      │  window.__reactorHost
-└─────────────────────────────┘
-```
+1. PF4J 的 `ReactorPlayback` 接收曲目状态、播放/暂停、定位和进度通知，通过 `getCurrentMediaItem()` 读取当前曲目及其路径。宿主要求 `LIBRARY_READ` 权限；插件不枚举媒体库。读权限未授权与没有播放曲目会显示不同状态。
+2. `PlaybackClock` 用宿主报告的毫秒位置校准单调时钟。播放中在相邻通知间有限插值，暂停、缓冲和结束时停止；换曲和定位会重置动画。
+3. `FileSpectrum` 在后台为当前时间选择 4 秒片段，从本机 `PATH` 查找 `ffmpeg.exe`，只解码可读的本地音频文件。解码出的单声道 PCM 经标准输出传到插件内存。
+4. 用 44.1 kHz、Blackman 窗和 2048 点 FFT 每 25 毫秒计算一次频谱。按原版公式将半径映射至 45 Hz–16 kHz，每根棒采样三个相邻频点；同一半径只计算一次。面板只缓存邻近片段，在边界前预读下一段。切歌、定位、关闭面板或停用插件时取消不用的工作。
 
-## 关键设计
+插件不连接音频设备。通知音、其他进程、播放器音效、设备切换以及共享/独占模式均不会进入解码输入。因此显示依据源文件，不反映播放后的均衡器、音量或淡入淡出。远程地址和播放列表不作为解码输入。仅凭当前的公开媒体字段不能准确同步使用 CUE 文件内偏移的曲目。
 
-### 1. 不伪造频谱
+## 构建与兼容
 
-`FftSpectrum` 精确复刻 Chromium `AnalyserNode`：
-
-1. 立体声下混为 `0.5*(L+R)`；
-2. Blackman 窗 `0.42 - 0.5cos(2πi/N) + 0.08cos(4πi/N)`；
-3. 2048 点 radix-2 FFT，幅度 `/N`；
-4. 线性幅度域平滑 `0.75*old + 0.25*new`；
-5. `20log10` 后映射到 0–255 字节。
-
-这样上游 `app.js` 的频率→控制棒映射、`pow(amp,1.7)*gain`、`target = 0.07 + amp*4.8`
-与原始视觉完全一致。进程捕获不可用时，插件明确报告原因并停止，不产生假数据。
-
-### 2. 音频捕获策略
-
-| 模式 | 实现 | 说明 |
-| --- | --- | --- |
-| 进程（默认） | `VAD\Process_Loopback` + `ActivateAudioInterfaceAsync`，`PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE` | 只含 Salt Player 进程树；需 Windows 11 22000+ / Server 2022 20348+ |
-| 系统输出（显式回退） | 默认渲染端点 + `AUDCLNT_STREAMFLAGS_LOOPBACK` | 可能包含其他程序，配置页有明确说明 |
-
-- 共享模式、事件驱动；`AUTO_CONVERT_PCM | SRC_DEFAULT_QUALITY` 允许重采样到
-  44.1 kHz / 立体声 / 16 bit，使频率映射与浏览器一致。
-- 设备切换（`AUDCLNT_E_DEVICE_INVALIDATED`）自动重新激活并报告“正在重新连接”。
-- 目标进程退出 → 状态 `stopped`；不支持 → `unsupported` 并给出系统版本说明。
-- 静音包（`AUDCLNT_BUFFERFLAGS_SILENT`）按 0 采样处理，控制棒自然回落。
-- 音频线程整体包了兜底 catch：任何异常只影响频谱，不会让辅助进程崩溃。
-
-### 3. 单一设置来源
-
-`preference_config.json` → Salt Player 配置存储 `reactor.json` → 插件读取 →
-命名管道 `{"cmd":"settings",...}` → 窗口 → 页面 `applyHostSettings()`。
-
-窗口内 `F11`/`Esc` 改变的全屏状态会经同一管道回报，插件再写回 `reactor.json`，
-因此配置页与窗口状态始终一致，没有第二套 WebGL 设置。
-
-### 4. 生命周期与资源释放
-
-- 插件 `start()` 只注册配置监听，**不启动**任何捕获或渲染。
-- `openReactor` → `ReactorProcess.open()`：解包资源（按文件大小做增量校验）、
-  以固定互斥体保证单实例、启动辅助进程。
-- 重复点击 / 插件重启后再次打开：优先复用现有管道连接并发送 `focus`，
-  不会产生第二个窗口。
-- 窗口关闭 → 停止定时器、释放音频 COM 对象与 WebView2、退出进程。
-- Salt Player 退出 → 辅助进程每秒检查父进程，自动关闭。
-- 管道断开（插件被停用）→ 窗口自行关闭。
-- 插件侧所有入口都包了 `runCatching`，异常只写日志与提示，不向宿主抛出。
-
-### 5. 渲染与性能
-
-- 默认 60 FPS，可配置 30/60/120；帧率由页面 `nextFrame()` 与窗口定时器双重限制。
-- 最小化时窗口停止推送数据、页面停止渲染循环。
-- 音频捕获在独立 MTA 线程；FFT 在窗口定时器线程；页面渲染在 WebView2 渲染进程。
-- 每帧数据为 1024 字节频谱 + 少量数值，经 Base64 消息传递，不落盘、不上网络。
-- 关闭窗口后 WebGL 上下文随 WebView2 进程销毁。
-
-## 资源与分发
-
-`.spmod` 结构：
-
-```
-classes/
-  META-INF/MANIFEST.MF        PF4J 插件元数据
-  native/SaltReactor.Window.exe
-  native/Microsoft.Web.WebView2.*.dll
-  native/WebView2Loader.dll
-  webgl/{index.html,app.js,bridge.js,style.css}
-  preference_config.json
-  io/github/saltreactor/host/*.class
-LICENSE / THIRD_PARTY_NOTICES.md / README.md
-```
-
-插件首次打开时把 `native/` 与 `webgl/` 复制到
-`%LOCALAPPDATA%\SaltReact\helper\runtime`，后续按文件大小校验复用；
-不向 Salt Player 安装目录写入任何文件。
-
-## 已知风险
-
-- WebView2 Runtime 是外部依赖：仅检测并提示，不自动安装。
-- 进程 Loopback 需要较新的 Windows；旧系统只能用系统输出回退。
-- WebView2 的 `SetVirtualHostNameToFolderMapping` 使用 `.local` 域名在个别环境
-  可能有导航延迟，若出现可改用 `.test`。
+- `plugin` 打包 Kotlin 类、配置和 PF4J 注册索引；Compose、PF4J 和 Workshop API 由宿主提供。
+- `smokeTest` 验证最终包、时间轴、本地解码和换曲隔离；它不替代实际播放器界面验收。
+- 不再包含独立窗口、WebGL 或音频回环，没有旧版兼容入口。
