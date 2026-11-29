@@ -6,18 +6,15 @@ package io.github.saltreactor.host
 
 import org.jetbrains.skia.BlendMode
 import org.jetbrains.skia.Canvas
-import org.jetbrains.skia.Image
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.PaintMode
+import org.jetbrains.skia.Picture
+import org.jetbrains.skia.PictureRecorder
 import org.jetbrains.skia.Rect
-import org.jetbrains.skia.SamplingMode
-import org.jetbrains.skia.Surface
 import org.jetbrains.skia.VertexMode
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.cos
-import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.sin
 
@@ -38,8 +35,6 @@ private const val FACE_GLOW_HEIGHT = 1.65f // World units above the slit, not a 
 private const val FACE_GLOW_TINT = 0x45CDFF
 private const val FACE_VERTICES = 2 * 6 // Lit base and unlit upper face.
 private const val CAP_VERTICES = 6 + 4 * 6 + CAP_DOT_STEPS * 3
-private const val MESH_SAMPLES = 2
-private const val MAX_MESH_SAMPLE_PIXELS = 4_194_304L
 private val ca = cos(CAMERA_YAW)
 private val sa = sin(CAMERA_YAW)
 private val st = sin(CAMERA_TILT)
@@ -138,7 +133,7 @@ internal fun cherenkovExposure(height: Float): Float {
 internal fun cherenkovFaceFalloff(heightAboveBase: Float): Float =
     (1f - heightAboveBase / FACE_GLOW_HEIGHT).coerceIn(0f, 1f)
 
-/** One depth-sorted mesh with local subpixel coverage, separate from the native rings. */
+/** Records the depth-sorted mesh on the worker for playback by the host's Skia backend. */
 internal class ReactorScene : AutoCloseable {
     private val vertexCount = TICKS * 6 + floorSlots.size * SLOT_VERTICES +
         controlRodCount * (CAP_VERTICES + 2 * FACE_VERTICES)
@@ -153,7 +148,8 @@ internal class ReactorScene : AutoCloseable {
     private val tickAngles = circle(TICKS)
     private val tickEnds = circle(TICKS, .034)
     private val dotAngles = circle(CAP_DOT_STEPS)
-    private val paint = Paint()
+    private val recorder = PictureRecorder()
+    private val paint = Paint().apply { isAntiAlias = true }
     private val ringPaint = Paint().apply {
         isAntiAlias = true
         mode = PaintMode.STROKE
@@ -162,81 +158,18 @@ internal class ReactorScene : AutoCloseable {
     private var scale = 1f
     private var centerX = 0f
     private var centerY = 0f
-    private var preparedFrame: ReactorFrame? = null
-    private var preparedWidth = 0f
-    private var preparedHeight = 0f
-    private var preparedDensity = 0f
-    private var preparedGapLight = false
-    private var meshSurface: Surface? = null
-    private var meshImage: Image? = null
-    private var meshDestination = Rect.makeWH(0f, 0f)
-    private var meshSource = Rect.makeWH(0f, 0f)
 
-    fun draw(canvas: Canvas, width: Float, height: Float, density: Float, frame: ReactorFrame, gapLight: Boolean) {
-        if (width <= 0 || height <= 0) return
+    fun record(width: Int, height: Int, density: Float, frame: ReactorFrame, gapLight: Boolean): Picture {
         val fitHeight = 37f * st + MAX_ROD_HEIGHT * ct + 3.2f
         scale = minOf(width / 40f, height / fitHeight)
         centerX = width * .5f
         centerY = height * .5f + MAX_ROD_HEIGHT * ct * scale * .5f
+        prepareMesh(frame, minOf(.66f * density, .85f), gapLight)
+
+        val canvas = recorder.beginRecording(Rect.makeWH(width.toFloat(), height.toFloat()))
         drawRings(canvas)
-        // The host may repaint this panel for other animations without new spectrum data.
-        if (frame !== preparedFrame || width != preparedWidth || height != preparedHeight ||
-            density != preparedDensity || gapLight != preparedGapLight) {
-            prepareMesh(frame, minOf(.66f * density, .85f), gapLight)
-            rasterizeMesh(width, height)
-            preparedFrame = frame
-            preparedWidth = width
-            preparedHeight = height
-            preparedDensity = density
-            preparedGapLight = gapLight
-        }
-        val image = meshImage
-        if (image != null) {
-            // At an exact 2:1 ratio this blends each block of four subpixel samples.
-            canvas.drawImageRect(image, meshSource, meshDestination, SamplingMode.LINEAR, null, true)
-        } else {
-            drawMesh(canvas)
-        }
-    }
-
-    private fun drawMesh(canvas: Canvas) {
         canvas.drawVertices(VertexMode.TRIANGLES, positions, colors, null, null, BlendMode.DST, paint)
-    }
-
-    private fun rasterizeMesh(width: Float, height: Float) {
-        // Crop horizontally to the mesh, keep an integer-pixel origin, and cap native memory.
-        val left = floor(maxOf(0f, centerX - 18f * scale))
-        val right = ceil(minOf(width, centerX + 18f * scale))
-        val meshWidth = (right - left).toInt()
-        val meshHeight = ceil(height).toInt()
-        meshImage?.close()
-        meshImage = null
-        if (meshWidth.toLong() * meshHeight > MAX_MESH_SAMPLE_PIXELS / (MESH_SAMPLES * MESH_SAMPLES)) {
-            meshSurface?.close()
-            meshSurface = null
-            return
-        }
-        val sampleWidth = meshWidth * MESH_SAMPLES
-        val sampleHeight = meshHeight * MESH_SAMPLES
-        val surface = meshSurface?.takeIf { it.width == sampleWidth && it.height == sampleHeight }
-            ?: run {
-                meshSurface?.close()
-                meshSurface = null
-                Surface.makeRasterN32Premul(sampleWidth, sampleHeight).also { meshSurface = it }
-            }
-        val sampled = surface.canvas
-        sampled.clear(0)
-        sampled.save()
-        try {
-            sampled.scale(MESH_SAMPLES.toFloat(), MESH_SAMPLES.toFloat())
-            sampled.translate(-left, 0f)
-            drawMesh(sampled)
-        } finally {
-            sampled.restore()
-        }
-        meshSource = Rect.makeWH(sampleWidth.toFloat(), sampleHeight.toFloat())
-        meshDestination = Rect.makeXYWH(left, 0f, meshWidth.toFloat(), meshHeight.toFloat())
-        meshImage = surface.makeImageSnapshot()
+        return recorder.finishRecordingAsPicture()
     }
 
     private fun drawRings(canvas: Canvas) {
@@ -424,8 +357,7 @@ internal class ReactorScene : AutoCloseable {
     private fun yAt(x: Float, z: Float) = centerY + (x * sa + z * ca) * st * scale
 
     override fun close() {
-        meshImage?.close()
-        meshSurface?.close()
+        recorder.close()
         paint.close()
         ringPaint.close()
     }

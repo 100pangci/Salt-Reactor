@@ -27,7 +27,7 @@ Salt Player for Windows 的创意工坊插件。在播放器的「正在播放�
 gradlew.bat plugin smokeTest
 ```
 
-- 插件包：`build/libs/plugin-io.github.saltreactor-2.0.10.spmod`。
+- 插件包路径为 `build/libs/plugin-io.github.saltreactor-<pluginVersion>.spmod`。
 - 自动验证：包结构、播放时钟、原生控制棒数量，以及本地 WAV/FLAC/MP3 解码、静音、跳转和切换曲目。
 - 实际播放器验收清单见 `docs/STEAM_WORKSHOP.md`。实现与限制见 `docs/ARCHITECTURE.md`。
 
