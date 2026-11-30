@@ -81,7 +81,7 @@ private fun checkPackage(path: Path) = ZipFile(path.toFile()).use { zip ->
         check(helper == null) { "Non-Windows packages should not carry a Windows helper" }
         println("SMOKE: non-Windows build; audio helper not packaged")
     }
-    val unexpected = zip.entries().asSequence().map { it.name }.filter {
+    val unexpected = zip.entries().asSequence().filterNot { it.isDirectory }.map { it.name }.filter {
         it.startsWith("classes/webgl/") || it.startsWith("classes/androidx/") ||
             it.endsWith("/ReactorProcess.class") || it.endsWith("/FileSpectrumKt.class") ||
             (it.startsWith("classes/native/") && it != "classes/native/salt-reactor-spectrum.exe")

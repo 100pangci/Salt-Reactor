@@ -20,11 +20,13 @@
 - [ ] 拖动「控制棒灵敏度」和「运动平滑度」，拇指吸附到 0.1 档位，读数与保存值一致，其他模组的滑杆不变。
 - [ ] 小窗口、高 DPI、全屏等布局下，控制棒、刻度边缘和缝隙光平滑，不影响按钮和歌词；持续音下缓慢移动的棒顶不会让被遮挡的缝隙呈现明显的单像素跳闪。
 
-旧版 `docs/workshop/cover.png` 是示意图。发布 3.x 前建议用验收后的实际界面截图更新封面。文案见 `docs/workshop/description.bbcode`。
+可直接上传 [cover.png](workshop/cover.png)：1024×1024 的方形 PNG，不到 1 MB。封面中的堆芯由插件原生渲染器生成；这是宣传图，不是播放器界面截图。工坊文案见 [description.bbcode](workshop/description.bbcode)。
 
 ## 发布到工坊
 
-1. 在 Steam 库中为 Salt Player 设置启动选项 `--workshop-publisher`，再从 Steam 启动。
-2. 打开「创意工坊 → 创意工坊创作中心」选择发布或更新已有 Mod。
-3. 上传 `.spmod`，添加小于 1 MB 的 PNG、JPG 或 GIF 封面，粘贴描述。先保持私有并自测订阅，再决定是否公开。
-4. 更新说明写明新权限、Windows 10 2004+ 系统要求、进程回环的采集范围以及 GPL-3.0 源代码获取方式；不再要求安装 FFmpeg。
+按 [Salt Player 官方发布指南](https://saltplayer.com/workshop/publishing) 操作。使用 [GitHub Releases](https://github.com/100pangci/Salt-Reactor/releases) 中由 GitHub Actions 发布的 `.spmod`，不要上传 `Source code.zip`。
+
+1. 登录拥有 Salt Player 的 Steam 账号。在 Steam 库右键点击 Salt Player，打开「属性 → 通用 → 启动选项」，添加 `--workshop-publisher`，然后从 Steam 启动播放器。
+2. 在播放器中打开「创意工坊 → 创意工坊创作中心」。首次上架选「发布新 Mod」；更新则在「已上传 Mod」中选原条目，保留现有订阅和页面链接。
+3. 选择 `.spmod` 和封面（官方要求 PNG、JPG 或 GIF 且小于 1 MB），粘贴工坊文案。更新已有条目时补写更新说明，注明所需权限、Windows 10 2004+ 系统要求、进程回环的采集范围及 GPL-3.0 源代码获取方式；3.x 不需要 FFmpeg。
+4. 提交后留在页面，等待 Steam 确认上传完成。打开条目页面，按提示接受工坊协议。新条目默认私有，可先测试订阅，确认后再改为公开；更新已有条目不会改变其可见性。
