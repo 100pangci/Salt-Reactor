@@ -1,7 +1,7 @@
-// SPDX-License-Identifier: MPL-2.0
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// SPDX-License-Identifier: GPL-3.0-only
+// This file is part of Salt Reactor.
+// Copyright (C) 2026 Salt Reactor contributors.
+// See LICENSE in the project root.
 package io.github.saltreactor.host
 
 import com.xuncorp.spw.workshop.api.PlaybackExtensionPoint.State
@@ -9,7 +9,6 @@ import com.xuncorp.spw.workshop.api.PluginPermission
 import com.xuncorp.spw.workshop.api.PluginPermissionDeniedException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.nio.file.Files
 import java.nio.file.Path
 import java.util.jar.Manifest
 import java.util.zip.ZipFile
@@ -20,7 +19,7 @@ import kotlin.math.sin
 fun main(args: Array<String>) {
     checkPackage(Path.of(args.single()))
     checkPlaybackClock()
-    checkFileSpectrum()
+    checkPcmSpectrum()
     checkReactorGeometry()
     checkGapLightEnvelope()
     checkPreferenceSteps()
@@ -62,7 +61,7 @@ private fun checkPackage(path: Path) = ZipFile(path.toFile()).use { zip ->
     check(attrs.getValue("Plugin-Has-Config") == "true")
     check(attrs.getValue("Plugin-Open-Source-Url") == "https://github.com/100pangci/Salt-Reactor")
     val license = zip.getInputStream(zip.getEntry("LICENSE")).bufferedReader().use { it.readText() }
-    check(license.startsWith("Mozilla Public License Version 2.0"))
+    check(license.startsWith("GNU GENERAL PUBLIC LICENSE")) { "The package must carry the GPL-3.0 license" }
     check(zip.getEntry("licenses/Reactor-WebGL-MIT.txt") != null)
     val permissions = attrs.getValue("Plugin-Permissions").split(',').map(String::trim).toSet()
     check(permissions == setOf("class-transform", "library-read")) { attrs.entries.toString() }
@@ -74,11 +73,21 @@ private fun checkPackage(path: Path) = ZipFile(path.toFile()).use { zip ->
     check(Regex(""""key"\s*:\s*"reactorOnly"[^}]*"type"\s*:\s*"switch"[^}]*"default_value"\s*:\s*false\b""")
         .containsMatchIn(preferences)) { "Reactor-only mode must be available and keep lyrics visible by default" }
     check(zip.getEntry("classes/io/github/saltreactor/host/ReactorPanelKt.class") != null)
-    check(zip.entries().asSequence().none {
-        it.name.startsWith("classes/webgl/") || it.name.startsWith("classes/native/") ||
-            it.name.startsWith("classes/androidx/") || it.name.endsWith("/ReactorProcess.class")
-    }) { "Package includes obsolete or host-supplied code" }
-    println("SMOKE: manifest, permission, playback extension and native-only package OK")
+    val windows = System.getProperty("os.name").lowercase().contains("windows")
+    val helper = zip.getEntry("classes/native/salt-reactor-spectrum.exe")
+    if (windows) {
+        check(helper != null && helper.size > 0L) { "The Windows package must include the audio helper" }
+    } else {
+        check(helper == null) { "Non-Windows packages should not carry a Windows helper" }
+        println("SMOKE: non-Windows build; audio helper not packaged")
+    }
+    val unexpected = zip.entries().asSequence().map { it.name }.filter {
+        it.startsWith("classes/webgl/") || it.startsWith("classes/androidx/") ||
+            it.endsWith("/ReactorProcess.class") || it.endsWith("/FileSpectrumKt.class") ||
+            (it.startsWith("classes/native/") && it != "classes/native/salt-reactor-spectrum.exe")
+    }.toList()
+    check(unexpected.isEmpty()) { "Package includes obsolete or host-supplied code: $unexpected" }
+    println("SMOKE: manifest, GPL license, permission, playback extension and native package OK")
 }
 
 private fun checkReactorGeometry() {
@@ -151,65 +160,47 @@ private fun checkPlaybackClock() {
         error("Permission denial must not be treated as a successful lookup")
     }
     val denied = clock.snapshot()
-    check(denied.track == null && !denied.playing)
-    FileSpectrum().use { check(it.sample(denied).status == SpectrumStatus.NoLibraryPermission) }
+    check(denied.track == null && !denied.playing && denied.trackAccess == TrackAccess.PermissionDenied)
     clock.readCurrentTrack(read = { first }) { state(it, State.Ready); playing(it, true) }
     check(clock.snapshot().track == first && clock.snapshot().playing && clock.snapshot().trackAccess == TrackAccess.Available)
     println("SMOKE: playback clock, track changes and library permission handling OK")
 }
 
-private fun checkFileSpectrum() {
-    check(localAudioPath("https://example.invalid/music.mp3") == null)
-    check(localAudioPath("relative.flac") == null)
-    check(localAudioPath("\\\\network\\library\\track.flac") == null)
-    val folder = Files.createTempDirectory("盐反应堆 测试")
-    try {
-        val wav = folder.resolve("本地 曲目.wav")
-        val flac = folder.resolve("本地 曲目.flac")
-        val mp3 = folder.resolve("本地 曲目.mp3")
-        writeFixture(wav)
-        val ffmpeg = ffmpegPath()
-        if (ffmpeg == null) {
-            check(analyseSegment(wav.toString(), 0).status == SpectrumStatus.NoDecoder)
-            println("SMOKE: FFmpeg not installed; skipped decode fixtures")
-            return
-        }
-        for (output in listOf(flac, mp3)) {
-            val encode = ProcessBuilder(ffmpeg.toString(), "-nostdin", "-v", "error", "-i", wav.toString(), output.toString())
-                .inheritIO().start()
-            check(encode.waitFor() == 0)
-        }
-        for (path in listOf(wav, flac, mp3)) {
-            val first = analyseSegment(path.toString(), 0)
-            checkPeak(first.at(1000), 200.0)
-            val sought = analyseSegment(path.toString(), SEGMENT_MS)
-            checkPeak(sought.at(1000), 1000.0)
-            val silence = sought.at(3500)
-            check(silence.bands?.all { it == 0f } == true && silence.energy < .0001f) {
-                "Silence must not produce frequency data or brighten the glow"
-            }
-        }
-        FileSpectrum().use { source ->
-            val first = Track("tone", flac.toString(), 8_000)
-            checkPeak(awaitSample(source, PlaybackFrame(first, 1000, true, 0)), 200.0)
-            checkPeak(awaitSample(source, PlaybackFrame(first, 5000, true, 1)), 1000.0)
-            val missing = Track("missing", folder.resolve("不存在.flac").toString(), 0)
-            check(awaitSample(source, PlaybackFrame(missing, 0, true, 2)).status == SpectrumStatus.Unsupported)
-        }
-        println("SMOKE: local WAV/FLAC/MP3 decoding, Unicode paths, seek, silence and track isolation OK")
-    } finally {
-        folder.toFile().deleteRecursively()
-    }
+private fun checkPcmSpectrum() {
+    val source = PcmSpectrum()
+    check(source.latest().status == SpectrumStatus.Connecting)
+    pushTone(source, 200.0)
+    checkPeak(source.latest(), 200.0)
+    pushTone(source, 1000.0)
+    checkPeak(source.latest(), 1000.0)
+    // Two windows of silence clear the ring and produce an empty spectrum.
+    source.push(ByteArray(8_192), 8_192)
+    val silence = source.latest()
+    check(silence.status == SpectrumStatus.Ready)
+    check(silence.bands?.all { it == 0f } == true) { "Silence must not produce frequency data" }
+    check(silence.energy < .0001f) { "Silence must not brighten the glow" }
+    source.reset()
+    pushTone(source, 200.0)
+    checkPeak(source.latest(), 200.0)
+    println("SMOKE: streaming PCM FFT, odd chunk boundaries, silence and reset OK")
 }
 
-private fun awaitSample(source: FileSpectrum, frame: PlaybackFrame): SpectrumSample {
-    val deadline = System.nanoTime() + 8_000_000_000
-    while (System.nanoTime() < deadline) {
-        val sample = source.sample(frame)
-        if (sample.status != SpectrumStatus.Loading) return sample
-        Thread.sleep(20)
+/** Pushes an amplitude test tone in uneven chunks to exercise the pending-byte carry. */
+private fun pushTone(source: PcmSpectrum, hz: Double, seconds: Double = .5, amplitude: Int = 12_000) {
+    val samples = (SAMPLE_RATE * seconds).toInt()
+    val pcm = ByteBuffer.allocate(samples * 2).order(ByteOrder.LITTLE_ENDIAN)
+    repeat(samples) { i ->
+        pcm.putShort((amplitude * sin(2 * PI * hz * i / SAMPLE_RATE)).toInt().toShort())
     }
-    error("Spectrum request timed out")
+    val data = pcm.array()
+    var offset = 0
+    var chunk = 1_001
+    while (offset < data.size) {
+        val length = minOf(chunk, data.size - offset)
+        source.push(data.copyOfRange(offset, offset + length), length)
+        offset += length
+        chunk = if (chunk == 1_001) 3_733 else 1_001
+    }
 }
 
 private fun checkPeak(sample: SpectrumSample, expected: Double) {
@@ -220,23 +211,4 @@ private fun checkPeak(sample: SpectrumSample, expected: Double) {
     check(bands[peak] > 0.65f && abs(bandFrequency(peak) / expected - 1.0) < 0.10) {
         "Expected $expected Hz, got ${bandFrequency(peak)} Hz at ${bands[peak]}"
     }
-}
-
-private fun writeFixture(path: Path) {
-    val rate = 22_050
-    val dataBytes = 8 * rate * 2
-    val pcm = ByteBuffer.allocate(44 + dataBytes).order(ByteOrder.LITTLE_ENDIAN)
-    pcm.put("RIFF".toByteArray()).putInt(36 + dataBytes).put("WAVEfmt ".toByteArray()).putInt(16)
-    pcm.putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16)
-    pcm.put("data".toByteArray()).putInt(dataBytes)
-    repeat(8 * rate) { i ->
-        val seconds = i.toDouble() / rate
-        val f = when {
-            seconds < 4.0 -> 200.0
-            seconds < 7.0 -> 1000.0
-            else -> 0.0
-        }
-        pcm.putShort((12_000 * sin(2 * PI * f * seconds)).toInt().toShort())
-    }
-    Files.write(path, pcm.array())
 }

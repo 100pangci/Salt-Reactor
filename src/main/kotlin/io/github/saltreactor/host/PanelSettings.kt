@@ -1,7 +1,7 @@
-// SPDX-License-Identifier: MPL-2.0
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// SPDX-License-Identifier: GPL-3.0-only
+// This file is part of Salt Reactor.
+// Copyright (C) 2026 Salt Reactor contributors.
+// See LICENSE in the project root.
 package io.github.saltreactor.host
 
 import kotlin.math.roundToInt

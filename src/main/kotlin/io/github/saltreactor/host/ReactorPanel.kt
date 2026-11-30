@@ -1,7 +1,7 @@
-// SPDX-License-Identifier: MPL-2.0
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// SPDX-License-Identifier: GPL-3.0-only
+// This file is part of Salt Reactor.
+// Copyright (C) 2026 Salt Reactor contributors.
+// See LICENSE in the project root.
 package io.github.saltreactor.host
 
 import androidx.compose.foundation.Canvas
@@ -76,7 +76,7 @@ private val reactorRenderDispatcher = Dispatchers.Default.limitedParallelism(1)
 
 @Composable
 internal fun ReactorPanel(clock: PlaybackClock, settings: PanelSettings, modifier: Modifier = Modifier) {
-    val source = remember(clock) { FileSpectrum() }
+    val source = remember(clock) { ProcessLoopbackSpectrum() }
     DisposableEffect(source) { onDispose { source.close() } }
     var drawing by remember(source) { mutableStateOf<Picture?>(null) }
     var status by remember(source) { mutableStateOf(SpectrumStatus.Idle) }
@@ -113,6 +113,8 @@ internal fun ReactorPanel(clock: PlaybackClock, settings: PanelSettings, modifie
                 if (target != null || !frame.isResting()) {
                     frame = advanceFrame(frame, target, playback.playing, revision != playback.revision, config, elapsedFrames)
                 }
+                // A seek or track change invalidates the PCM window the last frame came from.
+                if (revision != playback.revision) source.reset()
                 revision = playback.revision
                 val density = panelDensity
                 if (frame !== lastRenderedFrame || size != lastSize || density != lastDensity || config.bloom != lastGapLight) {
@@ -130,7 +132,7 @@ internal fun ReactorPanel(clock: PlaybackClock, settings: PanelSettings, modifie
                     lastDensity = density
                     lastGapLight = config.bloom
                 }
-                if (target == null && frame.isResting()) delay(if (sample.status == SpectrumStatus.Loading) 25 else 100)
+                if (target == null && frame.isResting()) delay(if (sample.status == SpectrumStatus.Connecting) 25 else 100)
             }
         } finally {
             // A cancelled dispatch can still finish recording before control returns here.

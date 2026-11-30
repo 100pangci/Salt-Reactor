@@ -40,11 +40,37 @@ tasks.named<Zip>("plugin") {
 
 val smokeTest = tasks.register<JavaExec>("smokeTest") {
     group = "verification"
-    description = "Verify the .spmod, playback clock, and local-file spectrum pipeline"
+    description = "Verify the .spmod, playback clock, and streaming spectrum engine"
     dependsOn("testClasses", "plugin")
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("io.github.saltreactor.host.PluginSmokeTestKt")
     args(layout.buildDirectory.file("libs/plugin-io.github.saltreactor-$version.spmod").get().asFile.absolutePath)
+}
+
+// The WASAPI process-loopback helper is a small .NET Framework executable compiled by the
+// csc.exe that ships with Windows. Non-Windows builds still compile and test the JVM side.
+val isWindows = System.getProperty("os.name").lowercase().contains("windows")
+val spectrumExe = layout.buildDirectory.file("native/salt-reactor-spectrum.exe")
+val buildSpectrum = tasks.register<Exec>("buildSpectrum") {
+    group = "build"
+    description = "Compile the WASAPI process-loopback helper"
+    inputs.files(fileTree("native") { include("*.cs") })
+    outputs.file(spectrumExe)
+    onlyIf { isWindows }
+    doFirst { spectrumExe.get().asFile.parentFile.mkdirs() }
+    executable = "${System.getenv("WINDIR") ?: "C:/Windows"}/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    args(
+        "/nologo", "/target:exe", "/platform:x64", "/optimize+",
+        "/out:${spectrumExe.get().asFile.absolutePath}",
+        file("native/AudioInterop.cs").absolutePath,
+        file("native/ProcessLoopback.cs").absolutePath
+    )
+}
+tasks.processResources {
+    if (isWindows) {
+        dependsOn(buildSpectrum)
+        from(spectrumExe) { into("native") }
+    }
 }
 
 // Verification uses the executable smoke test rather than JUnit discovery.

@@ -52,18 +52,6 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
-      - name: Require FFmpeg for the audio tests
-        shell: pwsh
-        run: |
-          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
-            choco install ffmpeg --yes --no-progress
-            if ($LASTEXITCODE -ne 0) { throw 'FFmpeg installation failed' }
-            $env:PATH = "$env:ChocolateyInstall\bin;$env:PATH"
-            "$env:ChocolateyInstall\bin" >> $env:GITHUB_PATH
-          }
-          ffmpeg -version
-          if ($LASTEXITCODE -ne 0) { throw 'FFmpeg is not executable' }
-
       - name: Build, package and test
         shell: pwsh
         run: .\gradlew.bat --no-daemon --stacktrace '-Pkotlin.compiler.execution.strategy=in-process' clean check plugin
@@ -113,4 +101,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" "$archive" "$archive.sha256" \
             --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "椒盐反应堆 $GITHUB_REF_NAME" \
-            --notes '在 Salt Player for Windows 1.19.3 中导入 `.spmod`，并将 FFmpeg 加入 PATH。安装包由 GitHub Actions 构建和验证；本页的 Source code 是对应版本的 MPL 2.0 源代码。'
+            --notes '在 Salt Player for Windows 1.19.3（Windows 10 2004+）中导入 `.spmod`，无需安装 FFmpeg。安装包由 GitHub Actions 构建和验证；本页的 Source code 是对应版本的 GPL-3.0-only 源代码。'
