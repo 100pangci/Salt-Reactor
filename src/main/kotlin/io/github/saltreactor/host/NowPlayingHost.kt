@@ -27,22 +27,19 @@ import com.xuncorp.spw.workshop.api.hook.MethodHookParam
 import java.lang.reflect.Method
 
 internal object NowPlayingHost {
-    // Windows 1.19.3: PlayerLyrics(Modifier, visible) inside PlayerScreen's lyrics panel.
-    private const val PLAYER_SCREEN = "androidx.compose.ui.ё"
-    private const val PLAYER_LYRICS = "androidx.compose.ui.ნ"
-    private const val AUDIO_VISUALIZER = "androidx.compose.ui.Ā"
-    private const val DRAW = "Ϳ"
+    private const val HOST_METHOD = "Ϳ"
 
     fun install(clock: PlaybackClock, settings: () -> PanelSettings, reactorOnly: () -> Boolean): HookHandle {
-        val original = Class.forName(PLAYER_LYRICS).getMethod(
-            DRAW, Modifier::class.java, Boolean::class.javaPrimitiveType, Composer::class.java,
+        val host = PlayerHostVersion.current()
+        val original = Class.forName(host.playerLyrics).getMethod(
+            HOST_METHOD, Modifier::class.java, Boolean::class.javaPrimitiveType, Composer::class.java,
             Int::class.javaPrimitiveType, Int::class.javaPrimitiveType
         )
         val active = mutableStateOf(true)
         val hook = WorkshopApi.hookRegistrar.replaceComposable(
-            className = PLAYER_LYRICS,
-            methodName = DRAW,
-            inClass = PLAYER_SCREEN,
+            className = host.playerLyrics,
+            methodName = HOST_METHOD,
+            inClass = host.playerScreen,
             parameterTypes = listOf(Modifier::class.java.name, "boolean")
         ) { call ->
             val slot = call.argument<Modifier>(0)
@@ -79,8 +76,8 @@ internal object NowPlayingHost {
     // Both the glow and the line pass use this non-composable draw helper, only called by the
     // horizontal visualizer used in PlayerScreen. The circular cover uses a different overload.
     fun installBarsVisibility(isHidden: () -> Boolean): HookHandle = WorkshopApi.hookRegistrar.hookMethod(
-        className = AUDIO_VISUALIZER,
-        methodName = DRAW,
+        className = PlayerHostVersion.current().audioVisualizer,
+        methodName = HOST_METHOD,
         parameterTypes = listOf(
             "float", "float", "float", Animatable::class.java.name, MutableState::class.java.name,
             MutableState::class.java.name, DrawScope::class.java.name, "boolean"

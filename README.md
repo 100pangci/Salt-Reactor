@@ -4,7 +4,7 @@ Salt Player for Windows 的创意工坊插件。在播放器的「正在播放�
 
 ## 安装与使用
 
-1. 使用 **Salt Player for Windows 1.19.3**。内嵌使用 Workshop UI Hook，后续播放器版本若改变界面实现，需要重新适配。
+1. 使用 **Salt Player for Windows 1.20.0 或 1.19.3**。内嵌使用 Workshop UI Hook，后续播放器版本若改变界面实现，需要重新适配。
 2. 需要 **Windows 10 版本 2004（build 19041）或更高**，或 Windows 11。插件通过随包附带的 WASAPI 进程回环助手读取 Salt Player 自身进程树的播放输出，不需要安装 FFmpeg 或其他解码器。
 3. 从 [GitHub Releases](https://github.com/100pangci/Salt-Reactor/releases/latest) 下载 `.spmod`，在 Salt Player 的「创意工坊 / Mod」导入。启用插件时勾选「类转换」和「读取媒体库」权限。前者用于挂载原生界面，后者是播放器提供当前曲目所必需的；插件不会遍历媒体库或修改播放器文件。
 4. 播放曲目，展开「正在播放」并打开播放器的歌词区域。堆芯显示在歌词后方，收起歌词时一同消失，无需打开实验室的「音频可视化」。

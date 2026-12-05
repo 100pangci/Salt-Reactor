@@ -2,9 +2,9 @@
 
 ## 构建与验收
 
-使用 JDK 25 的 Windows 环境执行 `gradlew.bat plugin smokeTest`。确认得到 `build/libs/plugin-io.github.saltreactor-3.0.0.spmod` 且输出 `SMOKE: PASS`。发布新版本前在 `gradle.properties` 递增 `pluginVersion`。原生助手使用 Windows 自带的 .NET Framework 4.8 `csc.exe` 构建，不需要 FFmpeg。
+使用 JDK 25 的 Windows 环境执行 `gradlew.bat plugin smokeTest`。确认得到 `build/libs/plugin-io.github.saltreactor-<pluginVersion>.spmod` 且输出 `SMOKE: PASS`。发布新版本前在 `gradle.properties` 递增 `pluginVersion`。原生助手使用 Windows 自带的 .NET Framework 4.8 `csc.exe` 构建，不需要 FFmpeg。
 
-用 Salt Player for Windows 1.19.3 手动验收：
+用 Salt Player for Windows 1.20.0 和 1.19.3 分别手动验收。
 
 - [ ] 导入并启用 3.x，启用对话框明确要求「类转换」和「读取媒体库」权限。只授予「类转换」时，面板应提示缺少读权限。
 - [ ] 展开「正在播放」并打开歌词，无需开启「音频可视化」，也无需安装任何解码器。堆芯只占歌词区域，原生歌词在其上方，能正常滚动和点击；封面和底部控件不变。
