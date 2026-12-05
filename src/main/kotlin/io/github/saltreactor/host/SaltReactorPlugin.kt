@@ -45,7 +45,7 @@ class SaltReactorPlugin(pluginContext: PluginContext) : SpwPlugin(pluginContext)
             .onFailure { error ->
                 logger.log(System.Logger.Level.WARNING, "Could not mount 椒盐反应堆 in the player", error)
                 val message = if (error is PluginPermissionDeniedException) "请授予 椒盐反应堆「类转换」权限"
-                    else "椒盐反应堆 找不到兼容的正在播放界面（支持 Windows 版 ${PlayerHostVersion.supportedVersions}）"
+                    else "椒盐反应堆找不到兼容的歌词区域，已保留播放器原生界面"
                 runCatching { WorkshopApi.ui.toast(message, WorkshopApi.Ui.ToastType.Warning) }
             }
         if (hook != null) {

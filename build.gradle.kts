@@ -40,11 +40,12 @@ tasks.named<Zip>("plugin") {
 
 val smokeTest = tasks.register<JavaExec>("smokeTest") {
     group = "verification"
-    description = "Verify the .spmod, playback clock, and streaming spectrum engine"
+    description = "Verify the .spmod, host hook discovery, playback clock, and streaming spectrum engine"
     dependsOn("testClasses", "plugin")
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("io.github.saltreactor.host.PluginSmokeTestKt")
     args(layout.buildDirectory.file("libs/plugin-io.github.saltreactor-$version.spmod").get().asFile.absolutePath)
+    providers.gradleProperty("hostArchives").orNull?.let { args(it.split(File.pathSeparator).map { path -> file(path).absolutePath }) }
 }
 
 // The WASAPI process-loopback helper is a small .NET Framework executable compiled by the

@@ -101,4 +101,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" "$archive" "$archive.sha256" \
             --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "椒盐反应堆 $GITHUB_REF_NAME" \
-            --notes '在 Salt Player for Windows 1.20.0 或 1.19.3（Windows 10 2004+）中导入 `.spmod`，无需安装 FFmpeg。安装包由 GitHub Actions 构建和验证；本页的 Source code 是对应版本的 GPL-3.0-only 源代码。'
+            --notes '在 Salt Player for Windows（Windows 10 2004+）中导入 `.spmod`，无需安装 FFmpeg。插件自动识别界面挂载点，已用 1.20.0 和 1.19.3 应用包验证。安装包由 GitHub Actions 构建和验证；本页的 Source code 是对应版本的 GPL-3.0-only 源代码。'

@@ -6,10 +6,7 @@
 
 package io.github.saltreactor.host
 
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.runtime.Composer
 import androidx.compose.runtime.currentComposer
-import androidx.compose.ui.Modifier
 import com.xuncorp.spw.workshop.api.WorkshopApi
 import com.xuncorp.spw.workshop.api.config.ConfigHelper
 import com.xuncorp.spw.workshop.api.hook.HookHandle
@@ -21,28 +18,20 @@ internal fun tenthSliderSteps(min: Float, max: Float): Int = ((max - min) * 10).
 
 /** Workshop JSON omits steps, but ItemSlider forwards them to Slider. */
 internal object PreferenceSliders {
-    private const val PREFERENCE_KEY = "Ϳ"
     private const val RANGE = 4
     private const val STEPS = 5
     private val ranges = mapOf("gain" to .3f..3f, "smoothing" to 0f..95f)
 
     fun install(config: ConfigHelper): HookHandle {
-        val host = PlayerHostVersion.current()
+        val target = checkNotNull(HostHooks.current.getOrThrow().sliders) { "No unique compatible Workshop slider" }
         val ownConfig = config.getConfigPath().toAbsolutePath().normalize()
-        val parameters = arrayOf(
-            Float::class.javaPrimitiveType!!, Function1::class.java, Modifier::class.java,
-            Boolean::class.javaPrimitiveType!!, ClosedFloatingPointRange::class.java,
-            Int::class.javaPrimitiveType!!, Function0::class.java, MutableInteractionSource::class.java
-        )
-        val original = Class.forName(host.slider).getMethod(
-            host.sliderMethod, *parameters, Composer::class.java, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType
-        )
-        val preferenceKey = Class.forName(host.seekBarPreference).getMethod(PREFERENCE_KEY)
+        val original = target.call.callee.resolve()
+        val preferenceKey = target.preferenceKey.resolve()
         return WorkshopApi.hookRegistrar.replaceComposable(
-            className = host.slider,
-            methodName = host.sliderMethod,
-            inClass = host.itemSlider,
-            parameterTypes = parameters.map { it.name }
+            className = target.call.callee.className,
+            methodName = target.call.callee.name,
+            inClass = target.call.caller,
+            parameterTypes = target.call.parameterTypes(original)
         ) { call ->
             // The native ItemSlider passes every argument explicitly (default mask zero).
             val args = call.arguments.toTypedArray()

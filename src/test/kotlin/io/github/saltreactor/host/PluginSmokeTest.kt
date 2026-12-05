@@ -17,7 +17,8 @@ import kotlin.math.abs
 import kotlin.math.sin
 
 fun main(args: Array<String>) {
-    checkPackage(Path.of(args.single()))
+    checkPackage(Path.of(args.first()))
+    checkHostDiscovery(args.drop(1))
     checkPlaybackClock()
     checkPcmSpectrum()
     checkReactorGeometry()

@@ -6,18 +6,14 @@
 
 package io.github.saltreactor.host
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Composer
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.currentComposer
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.xuncorp.spw.workshop.api.WorkshopApi
@@ -27,20 +23,15 @@ import com.xuncorp.spw.workshop.api.hook.MethodHookParam
 import java.lang.reflect.Method
 
 internal object NowPlayingHost {
-    private const val HOST_METHOD = "Ϳ"
-
     fun install(clock: PlaybackClock, settings: () -> PanelSettings, reactorOnly: () -> Boolean): HookHandle {
-        val host = PlayerHostVersion.current()
-        val original = Class.forName(host.playerLyrics).getMethod(
-            HOST_METHOD, Modifier::class.java, Boolean::class.javaPrimitiveType, Composer::class.java,
-            Int::class.javaPrimitiveType, Int::class.javaPrimitiveType
-        )
+        val target = checkNotNull(HostHooks.current.getOrThrow().lyrics) { "No unique compatible lyrics call site" }
+        val original = target.callee.resolve()
         val active = mutableStateOf(true)
         val hook = WorkshopApi.hookRegistrar.replaceComposable(
-            className = host.playerLyrics,
-            methodName = HOST_METHOD,
-            inClass = host.playerScreen,
-            parameterTypes = listOf(Modifier::class.java.name, "boolean")
+            className = target.callee.className,
+            methodName = target.callee.name,
+            inClass = target.caller,
+            parameterTypes = target.parameterTypes(original)
         ) { call ->
             val slot = call.argument<Modifier>(0)
             val visible = call.argument<Boolean>(1)
@@ -75,18 +66,18 @@ internal object NowPlayingHost {
 
     // Both the glow and the line pass use this non-composable draw helper, only called by the
     // horizontal visualizer used in PlayerScreen. The circular cover uses a different overload.
-    fun installBarsVisibility(isHidden: () -> Boolean): HookHandle = WorkshopApi.hookRegistrar.hookMethod(
-        className = PlayerHostVersion.current().audioVisualizer,
-        methodName = HOST_METHOD,
-        parameterTypes = listOf(
-            "float", "float", "float", Animatable::class.java.name, MutableState::class.java.name,
-            MutableState::class.java.name, DrawScope::class.java.name, "boolean"
-        ),
-        callback = object : MethodHook() {
-            override fun before(call: MethodHookParam) {
-                // Read Compose state during drawing, so changing the preference invalidates both passes.
-                if (isHidden()) call.setResult(Unit)
+    fun installBarsVisibility(isHidden: () -> Boolean): HookHandle {
+        val target = checkNotNull(HostHooks.current.getOrThrow().bars) { "No unique compatible horizontal visualizer" }
+        return WorkshopApi.hookRegistrar.hookMethod(
+            className = target.className,
+            methodName = target.name,
+            parameterTypes = target.resolve().parameterTypes.map { it.name },
+            callback = object : MethodHook() {
+                override fun before(call: MethodHookParam) {
+                    // Read Compose state during drawing, so changing the preference invalidates both passes.
+                    if (isHidden()) call.setResult(Unit)
+                }
             }
-        }
-    )
+        )
+    }
 }
