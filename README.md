@@ -1,6 +1,14 @@
 # 椒盐反应堆
 
+<a name="project-top"></a>
+
+<p align="center"><img src=".github/readme-banner.svg" width="100%" alt="Salt Player / Windows — A reactor in rhythm"></p>
+
+<p align="center"><a href="#guide-1">安装与使用</a> &nbsp; · &nbsp; <a href="#guide-2">音频是怎么同步的</a> &nbsp; · &nbsp; <a href="#guide-3">构建</a></p>
+
 Salt Player for Windows 的创意工坊插件。在播放器的「正在播放」界面，用原生 Compose Canvas 绘制 709 根由当前音乐驱动的控制棒。不弹窗，不需要 WebView，不采集系统混音、麦克风或其他应用的声音。
+
+<a name="guide-1"></a>
 
 ## 安装与使用
 
@@ -15,11 +23,15 @@ Salt Player for Windows 的创意工坊插件。在播放器的「正在播放�
 
 如果面板显示无法采集播放器音频，控制棒保持静止，不回退到麦克风或系统录音。使用独占或 ASIO 输出时，播放可能绕过共享混音，回环助手可能收不到音频；网络媒体只要由播放器实际输出声音就可以驱动面板。
 
+<a name="guide-2"></a>
+
 ## 音频是怎么同步的
 
 插件随包附带一个小型原生助手，通过 Windows 的进程级回环（WASAPI process loopback）只捕获 Salt Player 进程树的播放输出，经标准输出送入插件内存。插件在后台用 FFT 计算频谱。暂停时控制棒回落；恢复播放后自动跟随；切歌和拖动进度条时按新声音更新。系统提示音、其他应用、麦克风以及共享混音中的其他声音都不参与。
 
 因此画面反映播放器实际输出的声音：播放器的音量、均衡器和淡入淡出会影响控制棒；系统静音或音量调到零时堆芯静止。插件不上传音频、不录制输出，也不在磁盘上保存音频数据；回环数据只在内存中经过 FFT。
+
+<a name="guide-3"></a>
 
 ## 构建
 
@@ -46,3 +58,7 @@ Copyright © 2026 Salt Reactor contributors.
 本项目自有源代码以 [GNU General Public License v3.0](LICENSE)（GPL-3.0-only）发布。WASAPI 进程回环助手改编自 [SPW-island](https://github.com/GaBoron/SPW-island)（GPL-3.0-only）。从 GitHub 的[发布页面](https://github.com/100pangci/Salt-Reactor/releases)选择与 `.spmod` 相同的版本，即可下载对应的完整源代码（`Source code`）。
 
 第三方素材与代码保留各自的许可证；反应堆布局参考的 `reactor-webgl` 仍为 MIT，详见[第三方声明](THIRD_PARTY_NOTICES.md)。
+
+---
+
+<p align="center"><a href="https://github.com/100pangci">100pangci</a> &nbsp; · &nbsp; <a href="#project-top">↑ Salt-Reactor</a></p>
